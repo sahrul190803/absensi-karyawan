@@ -1,5 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
@@ -7,6 +8,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { siteConfig } from "@/config/site";
 import { env } from "@/lib/env";
+import { GMAIL_SIGNUP_MESSAGE, isAllowedSignupEmail } from "@/lib/email-policy";
 import { sendMailInBackground } from "@/lib/mail";
 import { allowedOrigins } from "@/lib/origins";
 import { ac, ADMIN_ROLES, DEFAULT_ROLE, roles } from "@/lib/permissions";
@@ -17,6 +19,21 @@ export const auth = betterAuth({
   trustedOrigins: allowedOrigins(),
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg", schema }),
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (account) => {
+          const email = String(account.email ?? "").trim().toLowerCase();
+          if (!isAllowedSignupEmail(email)) {
+            throw new APIError("BAD_REQUEST", {
+              message: GMAIL_SIGNUP_MESSAGE,
+            });
+          }
+          return { data: { email } };
+        },
+      },
+    },
+  },
   advanced: { cookiePrefix: `ngodingpakeai-${siteConfig.id}` },
   // Aktifkan selalu (default hanya di production) supaya perilaku dev dan
   // prod sama. Aturan khusus: sign-in/sign-up 3x per 10 dtk, reset password

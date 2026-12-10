@@ -17,5 +17,13 @@ export const updateWorkLocationSchema = createWorkLocationSchema
   .strict()
   .refine((value) => Object.keys(value).length > 0, "Provide a field to update.");
 
+export const placeSearchSchema = z
+  .object({
+    q: z.string().trim().min(2).max(80),
+    latitude: z.coerce.number().min(-90).max(90).optional(),
+    longitude: z.coerce.number().min(-180).max(180).optional(),
+  })
+  .strict();
+
 export type CreateWorkLocationInput = z.infer<typeof createWorkLocationSchema>;
 export type UpdateWorkLocationInput = z.infer<typeof updateWorkLocationSchema>;

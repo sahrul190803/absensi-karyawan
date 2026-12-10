@@ -258,13 +258,79 @@ export function PaymentHistory() {
             Memuat riwayat pembayaran…
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+          <ul className="mt-4 grid gap-3 lg:hidden">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  onClick={() => void openDetail(row.id)}
+                  className="w-full rounded-lg border bg-card p-4 text-left hover:bg-muted/40"
+                >
+                  <p className="font-medium">{row.employeeName}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    {row.employeeNik}
+                    {row.positionName ? ` · ${row.positionName}` : ""}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Bayar</dt>
+                      <dd className="font-mono">
+                        {formatDate(row.paymentDate.slice(0, 10), {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Periode</dt>
+                      <dd>{row.periodLabel}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Pokok</dt>
+                      <dd className="font-mono">
+                        {rupiah.format(Number(row.baseSalary))}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Potongan</dt>
+                      <dd className="font-mono">
+                        {rupiah.format(Number(row.totalDeduction))}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Bersih</dt>
+                      <dd className="font-mono font-semibold">
+                        {rupiah.format(Number(row.netAmount))}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Metode</dt>
+                      <dd>{METHOD_LABELS[row.method] ?? row.method}</dd>
+                    </div>
+                  </dl>
+                  <span className="mt-3 inline-flex rounded-full bg-positive px-2 py-0.5 text-[11px] font-semibold text-white">
+                    {STATUS_LABELS[row.status] ?? row.status}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {rows.length === 0 && (
+              <li className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+                Belum ada pembayaran pada filter ini.
+              </li>
+            )}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[920px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground uppercase">
+                  <th className="sticky left-0 z-20 bg-card py-2 pr-3 font-medium">
+                    Nama
+                  </th>
                   <th className="py-2 pr-3 font-medium">Tanggal bayar</th>
                   <th className="py-2 pr-3 font-medium">Periode</th>
-                  <th className="py-2 pr-3 font-medium">Nama</th>
                   <th className="py-2 pr-3 font-medium">Jabatan</th>
                   <th className="py-2 pr-3 text-right font-medium">
                     Gaji pokok
@@ -283,9 +349,17 @@ export function PaymentHistory() {
                 {rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40"
+                    className="group cursor-pointer border-b border-border last:border-0 hover:bg-muted/40"
                     onClick={() => void openDetail(row.id)}
                   >
+                    <td className="sticky left-0 z-10 bg-card py-2 pr-3 group-hover:bg-muted/40">
+                      <span className="block font-medium">
+                        {row.employeeName}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {row.employeeNik}
+                      </span>
+                    </td>
                     <td className="py-2 pr-3 whitespace-nowrap">
                       {formatDate(row.paymentDate.slice(0, 10), {
                         day: "numeric",
@@ -294,14 +368,6 @@ export function PaymentHistory() {
                       })}
                     </td>
                     <td className="py-2 pr-3">{row.periodLabel}</td>
-                    <td className="py-2 pr-3">
-                      <span className="block font-medium">
-                        {row.employeeName}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {row.employeeNik}
-                      </span>
-                    </td>
                     <td className="py-2 pr-3">{row.positionName ?? "—"}</td>
                     <td className="py-2 pr-3 text-right font-mono">
                       {rupiah.format(Number(row.baseSalary))}
@@ -335,6 +401,7 @@ export function PaymentHistory() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <div className="mt-4 flex items-center justify-between gap-2">

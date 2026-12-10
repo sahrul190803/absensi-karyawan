@@ -291,12 +291,12 @@ export function MealsAdminView() {
         </p>
       )}
 
-      <div className="mt-6 flex flex-wrap items-end gap-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Dari tanggal</span>
           <input
             type="date"
-            className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
             value={from}
             onChange={(event) => setFrom(event.target.value)}
           />
@@ -305,15 +305,15 @@ export function MealsAdminView() {
           <span className="font-medium">Sampai tanggal</span>
           <input
             type="date"
-            className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
             value={to}
             onChange={(event) => setTo(event.target.value)}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          Jabatan
+        <label className="grid gap-1.5 text-sm sm:col-span-2 lg:col-span-1">
+          <span className="font-medium">Jabatan</span>
           <select
-            className="h-10 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+            className="h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
             value={positionId}
             onChange={(event) => setPositionId(event.target.value)}
           >

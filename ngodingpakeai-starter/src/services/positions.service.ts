@@ -1,7 +1,11 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { positions } from "@/db/schema";
+import { employees, positions } from "@/db/schema";
+import {
+  announceAccessChanges,
+  syncAccountAccess,
+} from "@/services/account-access.service";
 import type { ListQueryInput } from "@/validators/common";
 import type {
   CreatePositionInput,
@@ -45,6 +49,17 @@ export async function updateAnyPosition(
     .set(input)
     .where(eq(positions.id, id))
     .returning(fields);
+  if (!row) return row;
+  const holders = await db
+    .select({ userId: employees.userId })
+    .from(employees)
+    .where(eq(employees.positionId, id));
+  const changes = [];
+  for (const holder of holders) {
+    const change = await syncAccountAccess(holder.userId);
+    if (change) changes.push(change);
+  }
+  announceAccessChanges(changes);
   return row;
 }
 

@@ -520,7 +520,7 @@ export function SalarySettings() {
             }}
             placeholder="Cari nama atau NIK…"
             aria-label="Cari karyawan"
-            className="h-9 w-56 rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+            className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 sm:w-56"
           />
           <select
             aria-label="Filter jabatan"
@@ -558,12 +558,100 @@ export function SalarySettings() {
             Memuat data gaji…
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+          <ul className="mt-4 grid gap-3 lg:hidden">
+            {pageRows.map((employee) => (
+              <li key={employee.id} className="rounded-lg border bg-card p-4">
+                <div className="flex items-start gap-3">
+                  {employee.photoUrl ? (
+                    <Image
+                      src={`/api/employees/${employee.id}/documents/photo`}
+                      alt={employee.fullName}
+                      width={36}
+                      height={36}
+                      unoptimized
+                      className="size-9 rounded-full border border-border object-cover"
+                    />
+                  ) : (
+                    <span className="grid size-9 place-items-center rounded-full border border-border bg-muted text-[11px] font-semibold">
+                      {initials(employee.fullName)}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{employee.fullName}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {employee.nik}
+                    </p>
+                    <dl className="mt-3 grid gap-1 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Jabatan</dt>
+                        <dd>
+                          {employee.positionName ??
+                            positionNames.get(employee.positionId ?? "") ??
+                            "—"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Gaji pokok</dt>
+                        <dd className="font-mono">
+                          {rupiah.format(Number(employee.baseSalary))}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Tunjangan</dt>
+                        <dd className="font-mono">
+                          {rupiah.format(Number(employee.allowance))}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Rekening</dt>
+                        <dd className="text-right font-mono text-xs">
+                          {employee.bankAccount || "—"}
+                          {employee.bankName ? ` · ${employee.bankName}` : ""}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Atas nama</dt>
+                        <dd>{employee.bankAccountName || "—"}</dd>
+                      </div>
+                    </dl>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => startEdit(employee)}
+                      >
+                        <Pencil aria-hidden="true" />
+                        Ubah
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void clearSalary(employee)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Hapus
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+            {pageRows.length === 0 && (
+              <li className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+                Tidak ada karyawan yang cocok dengan filter.
+              </li>
+            )}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground uppercase">
-                  <th className="py-2 pr-3 font-medium">Foto</th>
-                  <th className="py-2 pr-3 font-medium">Nama</th>
+                  <th className="sticky left-0 z-20 bg-card py-2 pr-3 font-medium">
+                    Nama
+                  </th>
                   <th className="py-2 pr-3 font-medium">NIK</th>
                   <th className="py-2 pr-3 font-medium">Jabatan</th>
                   <th className="py-2 pr-3 text-right font-medium">
@@ -582,26 +670,26 @@ export function SalarySettings() {
                 {pageRows.map((employee) => (
                   <tr
                     key={employee.id}
-                    className="border-b border-border last:border-0"
+                    className="group border-b border-border last:border-0"
                   >
-                    <td className="py-2 pr-3">
-                      {employee.photoUrl ? (
-                        <Image
-                          src={`/api/employees/${employee.id}/documents/photo`}
-                          alt={employee.fullName}
-                          width={36}
-                          height={36}
-                          unoptimized
-                          className="size-9 rounded-full border border-border object-cover"
-                        />
-                      ) : (
-                        <span className="grid size-9 place-items-center rounded-full border border-border bg-muted text-[11px] font-semibold">
-                          {initials(employee.fullName)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2 pr-3 font-medium">
-                      {employee.fullName}
+                    <td className="sticky left-0 z-10 bg-card py-2 pr-3 group-hover:bg-muted">
+                      <span className="flex items-center gap-2">
+                        {employee.photoUrl ? (
+                          <Image
+                            src={`/api/employees/${employee.id}/documents/photo`}
+                            alt=""
+                            width={36}
+                            height={36}
+                            unoptimized
+                            className="size-9 rounded-full border border-border object-cover"
+                          />
+                        ) : (
+                          <span className="grid size-9 place-items-center rounded-full border border-border bg-muted text-[11px] font-semibold">
+                            {initials(employee.fullName)}
+                          </span>
+                        )}
+                        <span className="font-medium">{employee.fullName}</span>
+                      </span>
                     </td>
                     <td className="py-2 pr-3 font-mono text-xs">
                       {employee.nik}
@@ -651,7 +739,7 @@ export function SalarySettings() {
                 {pageRows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={9}
                       className="py-10 text-center text-sm text-muted-foreground"
                     >
                       <UserRound
@@ -665,6 +753,7 @@ export function SalarySettings() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">

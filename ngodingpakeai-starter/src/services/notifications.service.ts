@@ -3,6 +3,7 @@ import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { notificationLogs, notifications, user } from "@/db/schema";
 import { ApiError } from "@/lib/api";
+import { notificationHref } from "@/lib/notification-href";
 import { sendMail } from "@/lib/mail";
 import type { ListQueryInput } from "@/validators/common";
 
@@ -18,6 +19,7 @@ const fields = {
 export async function listOwnNotifications(
   userId: string,
   { limit, offset }: ListQueryInput,
+  roles: string[],
 ) {
   const rows = await db
     .select(fields)
@@ -35,7 +37,15 @@ export async function listOwnNotifications(
     );
 
   return {
-    data: rows.slice(0, limit),
+    data: rows.slice(0, limit).map((row) => ({
+      ...row,
+      href: notificationHref({
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        roles,
+      }),
+    })),
     meta: {
       limit,
       offset,
@@ -43,6 +53,23 @@ export async function listOwnNotifications(
       unread: unread?.value ?? 0,
     },
   };
+}
+
+export async function markOwnRead(userId: string, id: string) {
+  const [existing] = await db
+    .select({ id: notifications.id, readAt: notifications.readAt })
+    .from(notifications)
+    .where(and(eq(notifications.id, id), eq(notifications.userId, userId)))
+    .limit(1);
+  if (!existing)
+    throw new ApiError(404, "NOT_FOUND", "Notifikasi tidak ditemukan.");
+  if (!existing.readAt) {
+    await db
+      .update(notifications)
+      .set({ readAt: new Date() })
+      .where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
+  }
+  return { id };
 }
 
 export async function markAllOwnRead(userId: string) {
@@ -78,6 +105,51 @@ export async function clearOwnNotifications(userId: string) {
 
 // Notifikasi in-app untuk seluruh HRD/admin/HOD. Dipakai untuk aktivitas
 // yang perlu diketahui manajer, mis. karyawan baru atau pengajuan baru.
+export async function notifyLocationSpoof(input: {
+  offenderId: string;
+  employeeName: string;
+  nik: string;
+  date: string;
+  recipientIds: string[];
+}) {
+  const dedupeKey = `location-spoof:${input.offenderId}:${input.date}`;
+  const [existing] = await db
+    .select({ id: notificationLogs.id })
+    .from(notificationLogs)
+    .where(eq(notificationLogs.dedupeKey, dedupeKey))
+    .limit(1);
+  if (existing) return { created: 0 };
+
+  const ids = [...new Set(input.recipientIds)].filter(
+    (id) => id && id !== input.offenderId,
+  );
+  await db.insert(notificationLogs).values({
+    userId: input.offenderId,
+    channel: "in-app",
+    event: "location-spoof",
+    target: "hrd-hod",
+    status: ids.length > 0 ? "sent" : "failed",
+    error: ids.length > 0 ? null : "Tidak ada penerima HRD/HOD.",
+    dedupeKey,
+  });
+  if (ids.length === 0) return { created: 0 };
+
+  const when = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+  await db.insert(notifications).values(
+    ids.map((userId) => ({
+      userId,
+      type: "attendance",
+      title: "Lokasi palsu terdeteksi",
+      body: `${input.employeeName} (${input.nik}) mencoba absen dengan lokasi yang tidak asli pada ${when}. Absensi tidak disimpan.`,
+    })),
+  );
+  return { created: ids.length };
+}
+
 export async function notifyManagersInApp(input: {
   type: string;
   title: string;

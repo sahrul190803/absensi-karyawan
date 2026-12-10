@@ -179,31 +179,31 @@ export function AttendantView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            Dari
+        <div className="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">Dari</span>
             <input
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              className="h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
             />
           </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            Sampai
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">Sampai</span>
             <input
               type="date"
               value={to}
               onChange={(event) => setTo(event.target.value)}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              className="h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
             />
           </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            Jabatan
+          <label className="grid gap-1 text-sm sm:col-span-2 lg:col-span-1">
+            <span className="text-muted-foreground">Jabatan</span>
             <select
               value={positionFilter}
               onChange={(event) => setPositionFilter(event.target.value)}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              className="h-9 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
             >
               <option value="">Semua jabatan</option>
               {positions.map((position) => (

@@ -530,6 +530,61 @@ export function MasterDataAdmin({
     return String(raw);
   };
 
+  const renderCell = (item: Item, column: MasterColumn) => {
+    if (column.format === "document") {
+      if (!item[column.key]) return "—";
+      const type = column.key.toLowerCase().includes("ktp") ? "ktp" : "photo";
+      return (
+        <a
+          href={`/api/employees/${String(item.id)}/documents/${type}`}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-primary-text underline underline-offset-4"
+        >
+          Lihat
+        </a>
+      );
+    }
+    return (
+      <span className={column.format === "mono" ? "font-mono text-xs" : undefined}>
+        {displayValue(item, column)}
+      </span>
+    );
+  };
+
+  const rowActions = (item: Item) => (
+    <div className="flex flex-wrap gap-2 lg:justify-end">
+      {approve && String(item[approve.key] ?? "") === approve.when && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => void approveItem(item)}
+        >
+          <Check aria-hidden="true" />
+          {approve.label}
+        </Button>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        onClick={() => openEdit(item)}
+      >
+        Ubah
+      </Button>
+      {canDelete && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => void remove(item)}
+        >
+          Hapus
+        </Button>
+      )}
+    </div>
+  );
+
   const activeFilters = filters.filter(
     (filter) => filterValues[filter.key],
   );
@@ -547,7 +602,7 @@ export function MasterDataAdmin({
   });
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -711,7 +766,7 @@ export function MasterDataAdmin({
         </section>
       )}
 
-      <div className="mt-6 space-y-3">
+      <div className="sticky top-14 z-20 mt-6 space-y-3 border-b border-border bg-background/95 py-3 backdrop-blur lg:top-0">
         {filters.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
             {filters.map((filter) => (
@@ -761,6 +816,13 @@ export function MasterDataAdmin({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {!loading && (
+          <p className="text-xs text-muted-foreground">
+            {visible.length === items.length
+              ? `${items.length} data`
+              : `${visible.length} dari ${items.length} data`}
+          </p>
+        )}
       </div>
 
       {loading ? (
@@ -772,7 +834,56 @@ export function MasterDataAdmin({
           </p>
         </div>
       ) : (
-        <ul className="mt-4 grid gap-3">
+        <>
+        <div className="mt-4 hidden overflow-hidden rounded-lg border bg-card lg:block">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  {columns.map((column, index) => (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      className={`sticky top-0 border-b border-border bg-card px-3 py-3 whitespace-nowrap ${
+                        index === 0 ? "left-0 z-10" : ""
+                      }`}
+                    >
+                      {column.label}
+                    </th>
+                  ))}
+                  <th
+                    scope="col"
+                    className="sticky top-0 right-0 z-20 border-b border-l border-border bg-card px-3 py-3 text-right shadow-[-8px_0_8px_-8px_rgba(12,10,8,0.35)]"
+                  >
+                    <span className="sr-only">Aksi</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((item) => (
+                  <tr key={String(item.id)} className="group">
+                    {columns.map((column, index) => (
+                      <td
+                        key={column.key}
+                        className={`border-b border-border px-3 py-2.5 align-middle group-last:border-b-0 ${
+                          index === 0
+                            ? "sticky left-0 z-10 bg-card whitespace-nowrap group-hover:bg-muted"
+                            : "whitespace-nowrap"
+                        }`}
+                      >
+                        {renderCell(item, column)}
+                      </td>
+                    ))}
+                    <td className="sticky right-0 z-10 border-b border-l border-border bg-card px-3 py-2.5 text-right align-middle shadow-[-8px_0_8px_-8px_rgba(12,10,8,0.35)] group-last:border-b-0 group-hover:bg-muted">
+                      {rowActions(item)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <ul className="mt-4 grid gap-3 lg:hidden">
           {visible.map((item) => (
             <li key={String(item.id)} className="rounded-lg border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -783,65 +894,16 @@ export function MasterDataAdmin({
                       className="flex items-baseline justify-between gap-3 sm:justify-start"
                     >
                       <dt className="text-muted-foreground">{column.label}</dt>
-                      <dd className={column.format === "mono" ? "font-mono" : ""}>
-                        {column.format === "document" ? (
-                          item[column.key] ? (
-                            <a
-                              href={`/api/employees/${String(item.id)}/documents/${
-                                column.key.toLowerCase().includes("ktp")
-                                  ? "ktp"
-                                  : "photo"
-                              }`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-semibold text-primary-text underline underline-offset-4"
-                            >
-                              Lihat
-                            </a>
-                          ) : (
-                            "—"
-                          )
-                        ) : (
-                          displayValue(item, column)
-                        )}
-                      </dd>
+                      <dd>{renderCell(item, column)}</dd>
                     </div>
                   ))}
                 </dl>
-                <div className="flex flex-wrap gap-2">
-                  {approve && String(item[approve.key] ?? "") === approve.when && (
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void approveItem(item)}
-                    >
-                      <Check aria-hidden="true" />
-                      {approve.label}
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => openEdit(item)}
-                  >
-                    Ubah
-                  </Button>
-                  {canDelete && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void remove(item)}
-                    >
-                      Hapus
-                    </Button>
-                  )}
-                </div>
+                {rowActions(item)}
               </div>
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );

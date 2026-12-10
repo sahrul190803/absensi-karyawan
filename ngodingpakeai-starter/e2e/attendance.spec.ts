@@ -21,7 +21,7 @@ test.describe.configure({ mode: "serial" });
 async function signUp(client: APIRequestContext, name: string) {
   const data = {
     name,
-    email: `attendance-${randomUUID()}@example.com`,
+    email: `attendance-${randomUUID()}@gmail.com`,
     password: testPassword,
   };
   let response = await client.post("/api/auth/sign-up/email", {

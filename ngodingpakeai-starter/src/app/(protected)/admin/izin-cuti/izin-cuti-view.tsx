@@ -331,14 +331,83 @@ export function IzinCutiView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="grid gap-3 p-4 lg:hidden">
+            {filtered.map((item, index) => (
+              <li
+                key={item.id}
+                className={`rounded-lg border p-4 ${
+                  item.status === "pending"
+                    ? "border-border-strong bg-primary-quiet/60"
+                    : "border-border bg-card"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {item.employeeName ?? "Karyawan"}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {item.employeeEmail}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    #{index + 1}
+                  </span>
+                </div>
+                <dl className="mt-3 grid gap-1 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Jenis</dt>
+                    <dd>{REQUEST_TYPE_LABELS[item.type] ?? item.type}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Diajukan</dt>
+                    <dd className="font-mono text-xs">
+                      {formatDate(item.createdAt.slice(0, 10), {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Periode</dt>
+                    <dd className="text-right text-xs">{periodLabel(item)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Durasi</dt>
+                    <dd className="font-mono text-xs">
+                      {durationDays(item)} hari
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge status={item.status} kind="request" />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelected(item);
+                      setDecisionNote(item.decisionNote ?? "");
+                    }}
+                  >
+                    Tinjau
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   <th scope="col" className="w-12 px-5 py-3">
                     No
                   </th>
-                  <th scope="col" className="px-5 py-3">
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-20 bg-card px-5 py-3"
+                  >
                     Nama Karyawan
                   </th>
                   <th scope="col" className="px-5 py-3">
@@ -365,14 +434,20 @@ export function IzinCutiView({
                 {filtered.map((item, index) => (
                   <tr
                     key={item.id}
-                    className={`border-b border-border last:border-0 ${
+                    className={`group border-b border-border last:border-0 ${
                       item.status === "pending" ? "bg-primary-quiet/60" : ""
                     }`}
                   >
                     <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
                       {index + 1}
                     </td>
-                    <td className="px-5 py-3">
+                    <td
+                      className={`sticky left-0 z-10 px-5 py-3 ${
+                        item.status === "pending"
+                          ? "bg-primary-quiet"
+                          : "bg-card group-hover:bg-muted"
+                      }`}
+                    >
                       <span className="font-medium">
                         {item.employeeName ?? "Karyawan"}
                       </span>
@@ -414,6 +489,7 @@ export function IzinCutiView({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

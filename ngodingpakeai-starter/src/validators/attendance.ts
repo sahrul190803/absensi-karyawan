@@ -13,7 +13,18 @@ export const attendancePingSchema = z
     // wajib mengirim koordinat (divalidasi di service).
     latitude: coordinate.min(-90).max(90).optional(),
     longitude: coordinate.min(-180).max(180).optional(),
-    accuracy: z.coerce.number().positive().max(10_000).optional(),
+    accuracy: z.coerce.number().min(0).max(10_000).optional(),
+    locationSignals: z
+      .object({
+        mocked: z.boolean(),
+        nativeGeolocation: z.boolean(),
+        sampleCount: z.number().int().min(1).max(8),
+        spreadMeters: z.number().min(0).max(100_000),
+        altitude: z.number().min(-500).max(10_000).nullable(),
+        speed: z.number().min(0).max(200).nullable(),
+      })
+      .strict()
+      .optional(),
     photo: dataUrl,
     deviceKey: z.string().trim().min(1).max(160).optional(),
     idempotencyKey: z.string().trim().min(8).max(64).optional(),

@@ -521,7 +521,7 @@ export function TrainingAdmin() {
                         <span className="text-muted-foreground">
                           {row.participants.length} peserta:
                         </span>{" "}
-                        <span className="text-foreground">
+                        <span className="break-words text-foreground">
                           {row.participants
                             .map((participant) => participant.fullName)
                             .join(", ")}

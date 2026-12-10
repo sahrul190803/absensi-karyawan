@@ -13,7 +13,13 @@ export function GET(request: Request) {
     const query = listQuerySchema.parse(
       Object.fromEntries(new URL(request.url).searchParams),
     );
-    return Response.json(await listOwnNotifications(session.user.id, query));
+    const roles = String(session.user.role ?? "user")
+      .split(",")
+      .map((role) => role.trim())
+      .filter(Boolean);
+    return Response.json(
+      await listOwnNotifications(session.user.id, query, roles),
+    );
   });
 }
 

@@ -15,6 +15,7 @@ import {
   attendanceRecords,
   auditLogs,
   companies,
+  departments,
   devices,
   employees,
   holidays,
@@ -26,8 +27,12 @@ import {
 import { ApiError } from "@/lib/api";
 import { getStoredFile, putStoredFile } from "@/lib/file-store";
 import { haversineDistanceMeters } from "@/lib/geo";
+import { spoofReasons, type PreviousFix } from "@/lib/location-integrity";
 import { ADMIN_ROLES, LOCATION_FREE_ROLES } from "@/lib/permissions";
-import { notifyUserInBackground } from "@/services/notifications.service";
+import {
+  notifyLocationSpoof,
+  notifyUserInBackground,
+} from "@/services/notifications.service";
 import type {
   AttendanceHistoryInput,
   AttendancePingInput,
@@ -253,6 +258,24 @@ const storePhoto = async (dataUrl: string, name: string) => {
   const buffer = Buffer.from(match[2], "base64");
   if (buffer.byteLength > MAX_PHOTO_BYTES)
     throw new ApiError(422, "PHOTO_TOO_LARGE", "Ukuran foto melebihi 3 MB.");
+  const jpeg =
+    mimeType === "image/jpeg" &&
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff;
+  const png =
+    mimeType === "image/png" &&
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+  if (!jpeg && !png)
+    throw new ApiError(
+      422,
+      "INVALID_PHOTO",
+      "Foto harus berformat JPEG atau PNG.",
+    );
   const extension = mimeType === "image/png" ? "png" : "jpg";
   const storageKey = `${name}.${extension}`;
   await putStoredFile({
@@ -325,7 +348,7 @@ const validateGeofence = (
     throw new ApiError(
       422,
       "OUTSIDE_GEOFENCE",
-      `Anda berada di luar area kerja (${Math.round(best.distance)} m dari ${best.target.locationName}).`,
+      `Absen ditolak. Anda berada di luar lokasi kantor (${Math.round(best.distance)} m dari ${best.target.locationName}).`,
     );
   return {
     distance: Math.round(best.distance * 100) / 100,
@@ -460,6 +483,156 @@ const resolvePingLocation = (
   };
 };
 
+const latestFix = (row: {
+  checkInLatitude: number | null;
+  checkInLongitude: number | null;
+  checkInTime: Date | null;
+  checkOutLatitude: number | null;
+  checkOutLongitude: number | null;
+  checkOutTime: Date | null;
+}): PreviousFix | null => {
+  const points: PreviousFix[] = [];
+  if (
+    row.checkInLatitude != null &&
+    row.checkInLongitude != null &&
+    row.checkInTime
+  ) {
+    points.push({
+      latitude: row.checkInLatitude,
+      longitude: row.checkInLongitude,
+      at: row.checkInTime,
+    });
+  }
+  if (
+    row.checkOutLatitude != null &&
+    row.checkOutLongitude != null &&
+    row.checkOutTime
+  ) {
+    points.push({
+      latitude: row.checkOutLatitude,
+      longitude: row.checkOutLongitude,
+      at: row.checkOutTime,
+    });
+  }
+  points.sort((left, right) => right.at.getTime() - left.at.getTime());
+  return points[0] ?? null;
+};
+
+const rejectSpoofedLocation = async (
+  userId: string,
+  employeeId: string,
+  date: string,
+  input: AttendancePingInput,
+) => {
+  if (
+    input.latitude === undefined ||
+    input.longitude === undefined ||
+    input.accuracy === undefined
+  ) {
+    return;
+  }
+
+  const [previousRow] = await db
+    .select({
+      checkInLatitude: attendanceRecords.checkInLatitude,
+      checkInLongitude: attendanceRecords.checkInLongitude,
+      checkInTime: attendanceRecords.checkInTime,
+      checkOutLatitude: attendanceRecords.checkOutLatitude,
+      checkOutLongitude: attendanceRecords.checkOutLongitude,
+      checkOutTime: attendanceRecords.checkOutTime,
+    })
+    .from(attendanceRecords)
+    .where(eq(attendanceRecords.employeeId, employeeId))
+    .orderBy(desc(attendanceRecords.checkInTime))
+    .limit(1);
+  const reasons = spoofReasons({
+    latitude: input.latitude,
+    longitude: input.longitude,
+    accuracy: input.accuracy,
+    os: input.deviceInfo?.os,
+    signals: input.locationSignals,
+    previous: previousRow ? latestFix(previousRow) : null,
+    now: new Date(),
+  });
+  if (reasons.length === 0) return;
+
+  const [profile] = await db
+    .select({
+      fullName: employees.fullName,
+      nik: employees.nik,
+      departmentId: employees.departmentId,
+    })
+    .from(employees)
+    .where(eq(employees.id, employeeId))
+    .limit(1);
+
+  await db.insert(auditLogs).values({
+    userId,
+    action: "location-spoof",
+    entity: "employees",
+    entityId: employeeId,
+    newValue: {
+      reasons,
+      accuracy: input.accuracy,
+      latitude: input.latitude,
+      longitude: input.longitude,
+    },
+  });
+
+  const recipientIds = new Set<string>();
+  const managers = await db
+    .select({ id: user.id, role: user.role })
+    .from(user);
+  for (const manager of managers) {
+    const roleList = (manager.role ?? "")
+      .split(",")
+      .map((role) => role.trim());
+    if (roleList.some((role) => role === "hrd" || role === "admin")) {
+      recipientIds.add(manager.id);
+    }
+  }
+  if (profile?.departmentId) {
+    const [department] = await db
+      .select({ managerUserId: departments.managerUserId })
+      .from(departments)
+      .where(eq(departments.id, profile.departmentId))
+      .limit(1);
+    if (department?.managerUserId) recipientIds.add(department.managerUserId);
+    const peers = await db
+      .select({ userId: employees.userId, role: user.role })
+      .from(employees)
+      .innerJoin(user, eq(user.id, employees.userId))
+      .where(eq(employees.departmentId, profile.departmentId));
+    for (const peer of peers) {
+      const roleList = (peer.role ?? "")
+        .split(",")
+        .map((role) => role.trim());
+      if (roleList.includes("hod")) recipientIds.add(peer.userId);
+    }
+  }
+
+  try {
+    await notifyLocationSpoof({
+      offenderId: userId,
+      employeeName: profile?.fullName ?? "Karyawan",
+      nik: profile?.nik ?? "-",
+      date,
+      recipientIds: [...recipientIds],
+    });
+  } catch (error) {
+    console.error(
+      "Spoof notification failed:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+
+  throw new ApiError(
+    422,
+    "FAKE_LOCATION",
+    "Lokasi terdeteksi tidak asli. Absensi tidak disimpan, dan HRD serta HOD sudah diberi tahu.",
+  );
+};
+
 export async function getToday(userId: string) {
   const employee = await requireEmployee(userId);
   const { timezone } = await getConfig();
@@ -502,6 +675,8 @@ export async function checkIn(userId: string, input: AttendancePingInput) {
       .limit(1);
     if (replayed) return replayed;
   }
+
+  await rejectSpoofedLocation(userId, employee.id, date, input);
 
   const [holiday] = await db
     .select()
@@ -660,6 +835,8 @@ export async function checkOut(userId: string, input: AttendancePingInput) {
       .limit(1);
     if (replayed) return replayed;
   }
+
+  await rejectSpoofedLocation(userId, employee.id, date, input);
 
   const [record] = await db
     .select(recordFields)

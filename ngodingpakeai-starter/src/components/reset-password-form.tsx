@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -83,30 +82,18 @@ export function ResetPasswordForm() {
         >
           <fieldset disabled={pending} className="space-y-5">
             <legend className="sr-only">Kata sandi baru</legend>
-            <div className="space-y-2">
-              <Label htmlFor="password">Kata sandi baru</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={128}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm">Ulangi kata sandi</Label>
-              <Input
-                id="confirm"
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={128}
-              />
-            </div>
+            <PasswordField
+              id="password"
+              label="Kata sandi baru"
+              name="password"
+              autoComplete="new-password"
+            />
+            <PasswordField
+              id="confirm"
+              label="Ulangi kata sandi"
+              name="confirm"
+              autoComplete="new-password"
+            />
             {error && (
               <p
                 id="reset-error"

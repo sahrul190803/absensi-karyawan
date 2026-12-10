@@ -31,7 +31,7 @@ export default async function AdminKaryawanPage() {
       )}
       <MasterDataAdmin
         title="Data karyawan"
-        description="Karyawan baru yang mendaftar muncul di sini dengan status menunggu verifikasi. Periksa data, atur departemen dan jabatan, lalu klik Verifikasi."
+        description="Karyawan baru yang mendaftar muncul di sini dengan status menunggu verifikasi. Mengubah departemen ke Marketing, atau jabatan Head/HOD/Kepala, otomatis mengganti akses akun: HOD membuka menu manajemen, tim marketing absen tanpa wajib di lokasi."
         endpoint="/api/employees"
         canCreate={isAdmin}
         canDelete={isAdmin}
@@ -45,6 +45,16 @@ export default async function AdminKaryawanPage() {
           { key: "ktpPhotoUrl", label: "Foto KTP", format: "document" },
           { key: "departmentId", label: "Departemen" },
           { key: "positionId", label: "Jabatan" },
+          {
+            key: "accessRole",
+            label: "Akses aplikasi",
+            valueLabels: {
+              user: "Karyawan",
+              hod: "HOD",
+              marketing: "Marketing",
+              hrd: "HRD",
+            },
+          },
           {
             key: "employmentStatus",
             label: "Status",

@@ -9,7 +9,7 @@ const headers = { Origin: origin };
 async function signUp(client: APIRequestContext, name: string) {
   const data = {
     name,
-    email: `roles-${randomUUID()}@example.com`,
+    email: `roles-${randomUUID()}@gmail.com`,
     password: "Roles-test-password-123!",
   };
   let response = await client.post("/api/auth/sign-up/email", {
@@ -130,7 +130,7 @@ test("a granted role unlocks admin resources, and losing it revokes access", asy
 test("the admin page and its link appear only for a permitted role", async ({
   page,
 }) => {
-  const email = `roles-${randomUUID()}@example.com`;
+  const email = `roles-${randomUUID()}@gmail.com`;
   await page.goto("/sign-up");
   await page.getByLabel("Nama lengkap").fill("Page Viewer");
   await page.getByLabel("Email").fill(email);

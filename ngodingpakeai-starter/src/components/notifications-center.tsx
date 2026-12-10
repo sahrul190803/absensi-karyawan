@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Bell, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -9,6 +10,7 @@ type NotificationRow = {
   type: string;
   title: string;
   body: string;
+  href: string | null;
   readAt: string | null;
   createdAt: string;
 };
@@ -39,6 +41,7 @@ const formatDateTime = (value: string) => {
 };
 
 export function NotificationsCenter({ title = "Notifikasi" }: { title?: string }) {
+  const router = useRouter();
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -126,6 +129,37 @@ export function NotificationsCenter({ title = "Notifikasi" }: { title?: string }
       }
     },
     [load],
+  );
+
+  const openItem = useCallback(
+    async (item: NotificationRow) => {
+      setBusy(true);
+      setError(null);
+      try {
+        if (!item.readAt) {
+          const response = await fetch(`/api/notifications/${item.id}`, {
+            method: "PATCH",
+          });
+          if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            setError(body?.error?.message ?? "Notifikasi gagal dibuka.");
+            return;
+          }
+          setItems((current) =>
+            current.map((row) =>
+              row.id === item.id
+                ? { ...row, readAt: new Date().toISOString() }
+                : row,
+            ),
+          );
+          setUnread((count) => Math.max(0, count - 1));
+        }
+        if (item.href) router.push(item.href);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [router],
   );
 
   const clearAll = useCallback(async () => {
@@ -246,8 +280,12 @@ export function NotificationsCenter({ title = "Notifikasi" }: { title?: string }
         <ul className="mt-6 grid gap-3">
           {filtered.map((item) => (
             <li key={item.id} className="rounded-lg border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  className={`min-w-0 flex-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring ${item.href ? "cursor-pointer" : "cursor-default"}`}
+                  onClick={() => void openItem(item)}
+                >
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {item.title}
                     <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -265,7 +303,12 @@ export function NotificationsCenter({ title = "Notifikasi" }: { title?: string }
                   <p className="mt-2 font-mono text-xs text-muted-foreground">
                     {formatDateTime(item.createdAt)}
                   </p>
-                </div>
+                  <p
+                    className={`mt-2 text-xs font-medium ${item.href ? "text-primary-text" : "text-muted-foreground"}`}
+                  >
+                    {item.href ? "Buka halaman" : "Pemberitahuan"}
+                  </p>
+                </button>
                 <Button
                   variant="ghost"
                   size="icon-sm"

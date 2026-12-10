@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 
 type AttendanceRecord = {
@@ -34,9 +35,6 @@ const statusOptions = [
   { value: "alpha", label: "Alpha" },
   { value: "holiday_work", label: "Kerja hari libur" },
 ];
-
-const statusLabel = (status: string) =>
-  statusOptions.find((option) => option.value === status)?.label ?? status;
 
 const clock = (value?: string | null) => {
   if (!value) return "--:--";
@@ -191,9 +189,7 @@ export function AttendanceHistory() {
             <li key={item.id} className="rounded-lg border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium">{longDate(item.date)}</p>
-                <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium">
-                  {statusLabel(item.status)}
-                </span>
+                <StatusBadge status={item.status} />
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground">
                 <div className="flex justify-between gap-2">
@@ -238,9 +234,14 @@ export function AttendanceHistory() {
                       Memuat bukti…
                     </p>
                   ) : detail ? (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {detail.record.locationName && (
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          Lokasi: {detail.record.locationName}
+                        </p>
+                      )}
                       {detail.photos.length === 0 && (
-                        <p className="col-span-2 text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
                           Tidak ada foto bukti pada catatan ini.
                         </p>
                       )}

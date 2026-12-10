@@ -19,14 +19,23 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { clock, shortTime } from "@/lib/format";
+import { haversineDistanceMeters } from "@/lib/geo";
+import { readPreciseLocation } from "@/lib/location-client";
+import type { LocationSignals } from "@/lib/location-integrity";
 
-type Schedule = {
+type OfficePoint = {
+  locationName: string;
+  radiusM: number;
+  locationLat: number;
+  locationLng: number;
+};
+
+type Schedule = OfficePoint & {
   id: string;
   startTime: string;
   endTime: string;
   toleranceMinutes: number;
-  locationName: string;
-  radiusM: number;
+  targets?: OfficePoint[];
 };
 
 type AttendanceRecord = {
@@ -53,6 +62,7 @@ type PingPosition = {
   latitude: number;
   longitude: number;
   accuracy: number;
+  signals: LocationSignals;
 };
 
 const getDeviceKey = () => {
@@ -93,18 +103,39 @@ const getDeviceInfo = () => {
   return { os, model, browser };
 };
 
-const getPosition = () =>
-  new Promise<GeolocationPosition>((resolve, reject) => {
-    if (!("geolocation" in navigator)) {
-      reject(new Error("Perangkat tidak mendukung GPS."));
-      return;
+const outsideOfficeMessage = (
+  coords: PingPosition | null,
+  schedule: Schedule | null,
+  locationFree: boolean,
+) => {
+  if (locationFree || !coords || !schedule) return null;
+  const points =
+    schedule.targets && schedule.targets.length > 0
+      ? schedule.targets
+      : [schedule];
+  let nearest: { distance: number; name: string } | null = null;
+  for (const point of points) {
+    if (
+      typeof point.locationLat !== "number" ||
+      typeof point.locationLng !== "number" ||
+      typeof point.radiusM !== "number"
+    ) {
+      continue;
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 20000,
-      maximumAge: 0,
-    });
-  });
+    const distance = haversineDistanceMeters(
+      coords.latitude,
+      coords.longitude,
+      point.locationLat,
+      point.locationLng,
+    );
+    if (distance <= point.radiusM) return null;
+    if (!nearest || distance < nearest.distance) {
+      nearest = { distance, name: point.locationName };
+    }
+  }
+  if (!nearest) return null;
+  return `Absen ditolak. Anda berada di luar lokasi kantor (${Math.round(nearest.distance)} m dari ${nearest.name}).`;
+};
 
 const jakartaParts = (date: Date) => {
   const day = date.toLocaleDateString("id-ID", {
@@ -181,24 +212,30 @@ export function AttendanceHome({
 
   const refreshPosition = useCallback(async () => {
     try {
-      const result = await getPosition();
-      setPosition({
-        latitude: result.coords.latitude,
-        longitude: result.coords.longitude,
-        accuracy: result.coords.accuracy,
-      });
+      const result = await readPreciseLocation();
+      setPosition(result);
       setPositionError(null);
-      return true;
-    } catch {
+      return result;
+    } catch (caught) {
       setPosition(null);
+      const reason =
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "Izin lokasi ditolak atau GPS tidak tersedia.";
       setPositionError(
         locationFree
           ? "GPS tidak tersedia. Absen tetap bisa dikirim tanpa lokasi."
-          : "Izin lokasi ditolak atau GPS tidak tersedia.",
+          : reason,
       );
-      return false;
+      return null;
     }
   }, [locationFree]);
+
+  useEffect(() => {
+    if (locationFree) return;
+    const timer = window.setTimeout(() => void refreshPosition(), 0);
+    return () => window.clearTimeout(timer);
+  }, [locationFree, refreshPosition]);
 
   const openCamera = useCallback(
     async (nextMode: Mode) => {
@@ -207,11 +244,20 @@ export function AttendanceHome({
       setPhoto(null);
       setBusy(true);
       try {
-        const hasPosition = await refreshPosition();
-        if (!hasPosition && !locationFree) {
+        const fix = await refreshPosition();
+        if (!fix && !locationFree) {
           setError(
             "Aktifkan izin lokasi untuk absen. Jika dinas di luar kantor, hubungi HRD.",
           );
+          return;
+        }
+        const blocked = outsideOfficeMessage(
+          fix,
+          today?.schedule ?? null,
+          locationFree,
+        );
+        if (blocked) {
+          setError(blocked);
           return;
         }
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -235,7 +281,7 @@ export function AttendanceHome({
         setBusy(false);
       }
     },
-    [locationFree, refreshPosition],
+    [locationFree, refreshPosition, today?.schedule],
   );
 
   useEffect(() => {
@@ -284,7 +330,7 @@ export function AttendanceHome({
       const placeLine = locationFree
         ? placeNote.trim()
           ? `Tempat: ${placeNote.trim()}`
-          : "Mode dinas luar — foto tanpa lokasi"
+          : "Dinas luar — absen di mana saja"
         : `Lokasi: ${scheduleName ?? "-"}`;
       const gpsLine = position
         ? `GPS ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)} ±${Math.round(position.accuracy)} m`
@@ -336,12 +382,8 @@ export function AttendanceHome({
       let current = position;
       if (!current) {
         try {
-          const result = await getPosition();
-          current = {
-            latitude: result.coords.latitude,
-            longitude: result.coords.longitude,
-            accuracy: result.coords.accuracy,
-          };
+          const result = await readPreciseLocation();
+          current = result;
           setPosition(current);
         } catch {
           if (!locationFree) {
@@ -353,6 +395,16 @@ export function AttendanceHome({
           }
         }
       }
+      const blocked = outsideOfficeMessage(
+        current,
+        today?.schedule ?? null,
+        locationFree,
+      );
+      if (blocked) {
+        setError(blocked);
+        setBusy(false);
+        return;
+      }
       const response = await fetch(`/api/attendance/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -362,6 +414,7 @@ export function AttendanceHome({
                 latitude: current.latitude,
                 longitude: current.longitude,
                 accuracy: current.accuracy,
+                locationSignals: current.signals,
               }
             : {}),
           photo,
@@ -391,10 +444,21 @@ export function AttendanceHome({
     } finally {
       setBusy(false);
     }
-  }, [closeModal, loadToday, locationFree, mode, photo, placeNote, position]);
+  }, [
+    closeModal,
+    loadToday,
+    locationFree,
+    mode,
+    photo,
+    placeNote,
+    position,
+    today?.schedule,
+  ]);
 
   const record = today?.record ?? null;
   const schedule = today?.schedule ?? null;
+  const officeMessage = outsideOfficeMessage(position, schedule, locationFree);
+  const outsideOffice = officeMessage !== null;
   const state = !record
     ? "Belum absen masuk"
     : !record.checkOutTime
@@ -437,7 +501,7 @@ export function AttendanceHome({
           {notice}
         </p>
       )}
-      {error && (
+      {error && !mode && (
         <p
           role="alert"
           className="rounded-lg border border-danger/40 bg-card px-4 py-3 text-sm text-danger"
@@ -446,6 +510,7 @@ export function AttendanceHome({
         </p>
       )}
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.7fr)]">
       <section className="relative overflow-hidden rounded-lg border border-border-strong bg-card p-5">
         <span
           aria-hidden="true"
@@ -470,7 +535,7 @@ export function AttendanceHome({
                 {locationFree ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-primary-quiet px-2.5 py-0.5 text-xs font-semibold">
                     <MapPin className="size-3.5" aria-hidden="true" />
-                    Mode dinas luar — foto tanpa lokasi
+                    Dinas luar — bisa absen di mana saja
                   </span>
                 ) : position ? (
                   <span className="font-mono text-xs text-muted-foreground">
@@ -544,21 +609,29 @@ export function AttendanceHome({
                 <Button
                   size="lg"
                   className="flex-1"
-                  disabled={busy || !schedule}
+                  disabled={busy || !schedule || outsideOffice}
                   onClick={() => void openCamera("check-in")}
                 >
                   <Camera aria-hidden="true" />
-                  Ambil Foto &amp; Absen Masuk
+                  {outsideOffice
+                    ? "Di luar lokasi kantor"
+                    : busy && !mode
+                      ? "Mencari lokasi presisi…"
+                      : "Ambil Foto & Absen Masuk"}
                 </Button>
               ) : !record.checkOutTime ? (
                 <Button
                   size="lg"
                   className="flex-1"
-                  disabled={busy}
+                  disabled={busy || outsideOffice}
                   onClick={() => void openCamera("check-out")}
                 >
                   <Camera aria-hidden="true" />
-                  Ambil Foto &amp; Absen Pulang
+                  {outsideOffice
+                    ? "Di luar lokasi kantor"
+                    : busy && !mode
+                      ? "Mencari lokasi presisi…"
+                      : "Ambil Foto & Absen Pulang"}
                 </Button>
               ) : (
                 <Button size="lg" className="flex-1" disabled>
@@ -579,10 +652,15 @@ export function AttendanceHome({
                 Muat ulang
               </Button>
             </div>
+            {officeMessage && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {officeMessage}
+              </p>
+            )}
             <p className="mt-3 text-xs leading-5 text-muted-foreground">
-              Foto selfie otomatis diberi keterangan waktu, tempat, dan GPS.
-              Waktu resmi memakai jam server (WIB) dan validasi lokasi diulang
-              di server.
+              {locationFree
+                ? "Anda bisa absen di mana saja saat dinas luar. Foto selfie tetap wajib, dan GPS dicatat bila tersedia."
+                : "Absen hanya berlaku di lokasi kantor. Di luar radius, absen ditolak. Foto selfie wajib. Titik yang terlalu kasar atau terdeteksi sebagai peta palsu ditolak, lalu HRD dan HOD diberi tahu."}
             </p>
           </>
         )}
@@ -592,12 +670,12 @@ export function AttendanceHome({
         <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
           Fitur lainnya
         </h2>
-        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-1">
           {quickLinks.map((link) => (
             <li key={link.href}>
               <Link
                 href={link.href}
-                className="flex h-full flex-col items-start gap-2 rounded-lg border bg-card p-3.5 text-sm font-medium transition-colors hover:border-border-strong"
+                className="flex h-full flex-col items-start gap-2 rounded-lg border bg-card p-3.5 text-sm font-medium transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring lg:flex-row lg:items-center"
               >
                 <link.icon
                   className="size-5 text-primary-text"
@@ -609,6 +687,7 @@ export function AttendanceHome({
           ))}
         </ul>
       </section>
+      </div>
 
       {mode && (
         <div
@@ -617,16 +696,10 @@ export function AttendanceHome({
           aria-label={mode === "check-in" ? "Absen masuk" : "Absen pulang"}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
         >
-          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5">
-            <h2 className="text-lg font-semibold">
-              {mode === "check-in" ? "Absen masuk" : "Absen pulang"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Posisikan wajah di dalam bingkai. Foto otomatis mencantumkan
-              waktu, tempat, dan GPS.
-            </p>
-
-            <div className="mt-4 overflow-hidden rounded-md border bg-muted">
+          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 sm:max-w-3xl">
+            <div className="flex flex-col gap-4 sm:grid sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-start sm:gap-5">
+            <div className="order-2 sm:order-1">
+            <div className="overflow-hidden rounded-md border bg-muted">
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -643,6 +716,20 @@ export function AttendanceHome({
                 />
               )}
             </div>
+            </div>
+            <div className="order-1 sm:order-2">
+            <h2 className="text-lg font-semibold">
+              {mode === "check-in" ? "Absen masuk" : "Absen pulang"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Posisikan wajah di dalam bingkai. Foto otomatis mencantumkan
+              waktu, tempat, dan GPS.
+            </p>
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
 
             {locationFree && !photo && (
               <label className="mt-3 grid gap-1.5 text-sm">
@@ -661,10 +748,24 @@ export function AttendanceHome({
             <p className="mt-3 font-mono text-xs text-muted-foreground">
               {position
                 ? `GPS ±${Math.round(position.accuracy)} m siap`
-                : (positionError ?? "Mendeteksi GPS…")}
+                : (positionError ?? "Mendeteksi GPS presisi…")}
             </p>
+            {position && !locationFree && position.accuracy > 50 && (
+              <p className="mt-2 text-xs leading-5 text-danger">
+                Lokasi belum cukup presisi (±{Math.round(position.accuracy)} m).
+                Pindah ke area terbuka, lalu perbarui GPS sebelum mengirim.
+              </p>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void refreshPosition()}
+              >
+                <MapPin aria-hidden="true" />
+                Perbarui GPS
+              </Button>
               {!photo ? (
                 <Button className="flex-1" disabled={busy} onClick={capture}>
                   <Camera aria-hidden="true" />
@@ -682,7 +783,7 @@ export function AttendanceHome({
                   </Button>
                   <Button
                     className="flex-1"
-                    disabled={busy}
+                    disabled={busy || outsideOffice}
                     onClick={() => void submit()}
                   >
                     <Send aria-hidden="true" />
@@ -699,6 +800,8 @@ export function AttendanceHome({
             >
               Batal
             </Button>
+            </div>
+            </div>
           </div>
         </div>
       )}

@@ -788,13 +788,18 @@ export function ScheduleGrid() {
               </p>
             </div>
           ) : (
+            <>
+            <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground lg:hidden">
+              Geser ke samping untuk melihat hari lain. Nama karyawan tetap di
+              kiri.
+            </p>
             <div className="max-h-[70vh] overflow-auto">
               <table className="w-full border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr>
                     <th
                       scope="col"
-                      className="sticky top-0 left-0 z-30 w-44 min-w-44 border-r border-b border-border bg-card px-4 py-3 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                      className="sticky top-0 left-0 z-30 w-36 min-w-36 border-r border-b border-border bg-card px-3 py-3 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:w-44 sm:min-w-44 sm:px-4"
                     >
                       Karyawan
                     </th>
@@ -805,7 +810,7 @@ export function ScheduleGrid() {
                         <th
                           key={date}
                           scope="col"
-                          className={`sticky top-0 z-20 border-b border-border px-2 py-2.5 text-center align-top ${
+                          className={`sticky top-0 z-20 min-w-28 border-b border-border px-2 py-2.5 text-center align-top ${
                             isToday ? "bg-primary-quiet" : "bg-card"
                           }`}
                         >
@@ -831,7 +836,7 @@ export function ScheduleGrid() {
                       <tr key={employee.id} className="group">
                         <th
                           scope="row"
-                          className="sticky left-0 z-10 border-r border-b border-border bg-card px-4 py-2 text-left align-middle font-normal"
+                          className="sticky left-0 z-10 w-36 min-w-36 border-r border-b border-border bg-card px-3 py-2 text-left align-middle font-normal group-hover:bg-muted sm:w-44 sm:min-w-44 sm:px-4"
                         >
                           <span className="block truncate text-sm font-medium">
                             {employee.fullName}
@@ -849,7 +854,7 @@ export function ScheduleGrid() {
                           return (
                             <td
                               key={date}
-                              className={`border-b border-border p-1 align-top ${
+                              className={`min-w-28 border-b border-border p-1 align-top ${
                                 isToday ? "bg-primary-quiet/40" : ""
                               }`}
                             >
@@ -906,6 +911,7 @@ export function ScheduleGrid() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       )}

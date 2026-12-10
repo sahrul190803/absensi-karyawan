@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Camera, LoaderCircle, ScanFace } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -854,42 +855,24 @@ export function ProfileView({
             className="mt-3 space-y-4 rounded-lg border bg-card p-5"
             aria-busy={passwordPending}
           >
-            <div className="space-y-2">
-              <Label htmlFor="currentPassword">Kata sandi saat ini</Label>
-              <Input
-                id="currentPassword"
-                name="currentPassword"
-                type="password"
-                autoComplete="current-password"
-                required
-                minLength={8}
-                maxLength={128}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">Kata sandi baru</Label>
-              <Input
-                id="newPassword"
-                name="newPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={128}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Ulangi kata sandi baru</Label>
-              <Input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={128}
-              />
-            </div>
+            <PasswordField
+              id="currentPassword"
+              label="Kata sandi saat ini"
+              name="currentPassword"
+              autoComplete="current-password"
+            />
+            <PasswordField
+              id="newPassword"
+              label="Kata sandi baru"
+              name="newPassword"
+              autoComplete="new-password"
+            />
+            <PasswordField
+              id="confirmPassword"
+              label="Ulangi kata sandi baru"
+              name="confirmPassword"
+              autoComplete="new-password"
+            />
             {passwordError && (
               <p
                 role="alert"

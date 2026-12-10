@@ -1,8 +1,13 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { departments, employees, user } from "@/db/schema";
+import { departments, employees } from "@/db/schema";
 import { ApiError } from "@/lib/api";
+import {
+  announceAccessChanges,
+  syncAccountAccess,
+  type AccessChange,
+} from "@/services/account-access.service";
 import type { ListQueryInput } from "@/validators/common";
 import type {
   CreateDepartmentInput,
@@ -17,59 +22,6 @@ const fields = {
   active: departments.active,
   createdAt: departments.createdAt,
   updatedAt: departments.updatedAt,
-};
-
-// Kepala divisi (manager) disimpan sebagai user id dan otomatis memegang role
-// HOD, jadi satu penunjukan HRD langsung memberi/mencabut aksesnya.
-const HOD_ROLE = "hod";
-
-const splitRoles = (role: string | null) =>
-  (role ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean);
-
-const joinRoles = (names: string[]) => (names.length ? names.join(",") : null);
-
-const withRole = (role: string | null, name: string, enabled: boolean) => {
-  const names = splitRoles(role);
-  if (enabled === names.includes(name)) return role;
-  return joinRoles(
-    enabled ? [...names, name] : names.filter((existing) => existing !== name),
-  );
-};
-
-// Drizzle memberi tipe berbeda untuk `db` dan `tx`, jadi helper sinkronisasi
-// role menerima keduanya lewat tipe hasil inferensi transaksi.
-type Executor = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-const setHodRole = async (
-  executor: Executor,
-  managerUserId: string,
-  enabled: boolean,
-) => {
-  const [account] = await executor
-    .select({ role: user.role })
-    .from(user)
-    .where(eq(user.id, managerUserId))
-    .limit(1);
-  if (!account) return;
-  const next = withRole(account.role, HOD_ROLE, enabled);
-  if (next === account.role) return;
-  await executor
-    .update(user)
-    .set({ role: next })
-    .where(eq(user.id, managerUserId));
-};
-
-// Cabut role HOD dari manager lama hanya bila ia tidak memimpin departemen lain.
-const releaseHodRole = async (executor: Executor, managerUserId: string) => {
-  const [other] = await executor
-    .select({ id: departments.id })
-    .from(departments)
-    .where(eq(departments.managerUserId, managerUserId))
-    .limit(1);
-  if (!other) await setHodRole(executor, managerUserId, false);
 };
 
 // Kepala divisi harus akun karyawan terdaftar, supaya penunjukan lewat API
@@ -135,14 +87,20 @@ export async function createAnyDepartment(input: CreateDepartmentInput) {
     : await uniqueDepartmentCode(input.name);
   const managerUserId = input.managerUserId?.trim() || null;
   if (managerUserId) await requireEmployeeAccount(managerUserId);
-  return db.transaction(async (tx) => {
-    const [row] = await tx
+  const changes: AccessChange[] = [];
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
       .insert(departments)
       .values({ ...input, code, managerUserId })
       .returning(fields);
-    if (managerUserId) await setHodRole(tx, managerUserId, true);
-    return row;
+    if (managerUserId) {
+      const change = await syncAccountAccess(managerUserId, tx);
+      if (change) changes.push(change);
+    }
+    return created;
   });
+  announceAccessChanges(changes);
+  return row;
 }
 
 export async function updateAnyDepartment(
@@ -155,7 +113,8 @@ export async function updateAnyDepartment(
     : undefined;
   if (managerUserId) await requireEmployeeAccount(managerUserId);
 
-  return db.transaction(async (tx) => {
+  const changes: AccessChange[] = [];
+  const row = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ managerUserId: departments.managerUserId })
       .from(departments)
@@ -163,24 +122,38 @@ export async function updateAnyDepartment(
       .limit(1);
     if (!existing) return undefined;
 
-    const [row] = await tx
+    const [updated] = await tx
       .update(departments)
       .set({ ...input, managerUserId })
       .where(eq(departments.id, id))
       .returning(fields);
-    if (!row) return undefined;
+    if (!updated) return undefined;
 
-    if (managerChanged && existing.managerUserId !== row.managerUserId) {
-      if (existing.managerUserId)
-        await releaseHodRole(tx, existing.managerUserId);
-      if (row.managerUserId) await setHodRole(tx, row.managerUserId, true);
+    const userIds = new Set<string>();
+    if (existing.managerUserId) userIds.add(existing.managerUserId);
+    if (updated.managerUserId) userIds.add(updated.managerUserId);
+    const members = await tx
+      .select({ userId: employees.userId })
+      .from(employees)
+      .where(eq(employees.departmentId, id));
+    for (const member of members) userIds.add(member.userId);
+    for (const userId of userIds) {
+      const change = await syncAccountAccess(userId, tx);
+      if (change) changes.push(change);
     }
-    return row;
+    return updated;
   });
+  announceAccessChanges(changes);
+  return row;
 }
 
 export async function deleteAnyDepartment(id: string) {
-  return db.transaction(async (tx) => {
+  const changes: AccessChange[] = [];
+  const removed = await db.transaction(async (tx) => {
+    const members = await tx
+      .select({ userId: employees.userId })
+      .from(employees)
+      .where(eq(employees.departmentId, id));
     const [row] = await tx
       .delete(departments)
       .where(eq(departments.id, id))
@@ -189,7 +162,14 @@ export async function deleteAnyDepartment(id: string) {
         managerUserId: departments.managerUserId,
       });
     if (!row) return false;
-    if (row.managerUserId) await releaseHodRole(tx, row.managerUserId);
+    const userIds = new Set(members.map((member) => member.userId));
+    if (row.managerUserId) userIds.add(row.managerUserId);
+    for (const userId of userIds) {
+      const change = await syncAccountAccess(userId, tx);
+      if (change) changes.push(change);
+    }
     return true;
   });
+  announceAccessChanges(changes);
+  return removed;
 }

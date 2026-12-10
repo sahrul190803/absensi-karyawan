@@ -6,10 +6,16 @@ import {
   departments,
   employees,
   positions,
+  user,
   workLocations,
 } from "@/db/schema";
+import { displayedAccess } from "@/lib/account-access";
 import { ApiError } from "@/lib/api";
 import { getStoredFile, putStoredFile } from "@/lib/file-store";
+import {
+  announceAccessChange,
+  syncAccountAccess,
+} from "@/services/account-access.service";
 import { notifyUserInBackground } from "@/services/notifications.service";
 import type { ListQueryInput } from "@/validators/common";
 import type {
@@ -49,15 +55,20 @@ export async function listAnyEmployees({ limit, offset }: ListQueryInput) {
       ...fields,
       departmentName: departments.name,
       positionName: positions.name,
+      role: user.role,
     })
     .from(employees)
     .leftJoin(departments, eq(departments.id, employees.departmentId))
     .leftJoin(positions, eq(positions.id, employees.positionId))
+    .leftJoin(user, eq(user.id, employees.userId))
     .orderBy(asc(employees.fullName))
     .limit(limit + 1)
     .offset(offset);
   return {
-    data: rows.slice(0, limit),
+    data: rows.slice(0, limit).map(({ role, ...row }) => ({
+      ...row,
+      accessRole: displayedAccess(role),
+    })),
     meta: { limit, offset, hasMore: rows.length > limit },
   };
 }
@@ -72,41 +83,51 @@ export async function getAnyEmployee(id: string) {
 }
 
 export async function createAnyEmployee(input: CreateEmployeeInput) {
-  const [row] = await db.insert(employees).values(input).returning(fields);
-  return row;
+  const result = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(employees).values(input).returning(fields);
+    const change = await syncAccountAccess(row.userId, tx);
+    return { row, change };
+  });
+  if (result.change) announceAccessChange(result.change);
+  return result.row;
 }
 
 export async function updateAnyEmployee(
   id: string,
   input: UpdateEmployeeInput,
 ) {
-  const [existing] = await db
-    .select({
-      userId: employees.userId,
-      fullName: employees.fullName,
-      employmentStatus: employees.employmentStatus,
-    })
-    .from(employees)
-    .where(eq(employees.id, id))
-    .limit(1);
-  const [row] = await db
-    .update(employees)
-    .set(input)
-    .where(eq(employees.id, id))
-    .returning(fields);
+  const result = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({
+        userId: employees.userId,
+        fullName: employees.fullName,
+        employmentStatus: employees.employmentStatus,
+      })
+      .from(employees)
+      .where(eq(employees.id, id))
+      .limit(1);
+    const [row] = await tx
+      .update(employees)
+      .set(input)
+      .where(eq(employees.id, id))
+      .returning(fields);
+    const change = row ? await syncAccountAccess(row.userId, tx) : null;
+    return { existing, row, change };
+  });
   if (
-    existing &&
-    existing.employmentStatus !== "active" &&
-    row?.employmentStatus === "active"
+    result.existing &&
+    result.existing.employmentStatus !== "active" &&
+    result.row?.employmentStatus === "active"
   ) {
-    notifyUserInBackground(existing.userId, {
+    notifyUserInBackground(result.existing.userId, {
       event: "employee-approved",
       type: "employee",
       title: "Akun karyawan disetujui",
       body: "Akun Anda sudah diverifikasi HRD/HOD dan bisa dipakai untuk absensi, jadwal, pengajuan, serta klaim makan.",
     });
   }
-  return row;
+  if (result.change) announceAccessChange(result.change);
+  return result.row;
 }
 
 export async function deleteAnyEmployee(id: string) {

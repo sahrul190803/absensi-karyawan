@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GMAIL_SIGNUP_MESSAGE, isGmailAddress } from "@/lib/email-policy";
 import { siteConfig } from "@/config/site";
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
@@ -26,9 +28,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     setError("");
     try {
       const credentials = {
-        email: String(data.get("email")).trim(),
+        email: String(data.get("email")).trim().toLowerCase(),
         password: String(data.get("password")),
       };
+      if (signingUp && !isGmailAddress(credentials.email)) {
+        setError(GMAIL_SIGNUP_MESSAGE);
+        return;
+      }
       if (signingUp) {
         const fullName = String(data.get("name")).trim();
         const result = await authClient.signUp.email({
@@ -161,28 +167,30 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="nama@lecarassa.id"
+              inputMode="email"
+              placeholder="nama@gmail.com"
               required
               maxLength={254}
+              aria-describedby="email-hint"
             />
+            <p id="email-hint" className="text-sm text-muted-foreground">
+              {signingUp
+                ? "Wajib email Gmail, contoh nama@gmail.com."
+                : "Gunakan email Gmail akun Anda."}
+            </p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Kata sandi</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete={signingUp ? "new-password" : "current-password"}
-              required
-              minLength={8}
-              maxLength={128}
-              aria-describedby={signingUp ? "password-hint" : undefined}
-            />
-            {signingUp && (
-              <p id="password-hint" className="text-sm text-muted-foreground">
-                Minimal 8 karakter.
-              </p>
-            )}
+          <PasswordField
+            id="password"
+            label="Kata sandi"
+            name="password"
+            autoComplete={signingUp ? "new-password" : "current-password"}
+            describedBy={signingUp ? "password-hint" : undefined}
+          />
+          {signingUp && (
+            <p id="password-hint" className="-mt-3 text-sm text-muted-foreground">
+              Minimal 8 karakter.
+            </p>
+          )}
             {!signingUp && (
               <p className="text-right">
                 <Link
@@ -193,7 +201,6 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                 </Link>
               </p>
             )}
-          </div>
           {justReset && !signingUp && (
             <p className="rounded-lg border bg-card p-3 text-sm leading-6">
               Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.

@@ -210,11 +210,104 @@ export function QuotaCutiView() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="grid gap-3 p-4 lg:hidden">
+            {filtered.map((employee) => {
+              const editing = editingId === employee.id;
+              return (
+                <li key={employee.id} className="rounded-lg border p-4">
+                  <p className="font-medium">{employee.fullName}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {employee.nik}
+                  </p>
+                  <dl className="mt-3 space-y-3">
+                    {employee.balances.map((balance) => {
+                      const typeName =
+                        overview?.leaveTypes.find(
+                          (type) => type.id === balance.leaveTypeId,
+                        )?.name ?? "Kuota";
+                      return (
+                        <div key={balance.leaveTypeId}>
+                          <dt className="text-xs text-muted-foreground">
+                            {typeName}
+                          </dt>
+                          <dd className="mt-1">
+                            {editing ? (
+                              <input
+                                type="number"
+                                min={0}
+                                max={366}
+                                step={0.5}
+                                value={form[balance.leaveTypeId] ?? ""}
+                                onChange={(event) =>
+                                  setForm((values) => ({
+                                    ...values,
+                                    [balance.leaveTypeId]: event.target.value,
+                                  }))
+                                }
+                                aria-label={`Kuota ${typeName} ${employee.fullName}`}
+                                className="h-9 w-full rounded-md border border-border bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                              />
+                            ) : (
+                              <>
+                                <span className="font-medium">
+                                  {days(balance.openingBalance)} hari
+                                </span>
+                                <span className="block font-mono text-xs text-muted-foreground">
+                                  terpakai {days(balance.used)} · sisa{" "}
+                                  {days(balance.openingBalance - balance.used)}
+                                  {!balance.configured && " · belum diatur"}
+                                </span>
+                              </>
+                            )}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  {canManage && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {editing ? (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => void save(employee)}
+                          >
+                            {saving ? "Menyimpan…" : "Simpan"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={saving}
+                            onClick={() => setEditingId(null)}
+                          >
+                            Batal
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => startEdit(employee)}
+                        >
+                          Atur
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <th scope="col" className="px-5 py-3">
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-20 bg-card px-5 py-3"
+                  >
                     Karyawan
                   </th>
                   {overview?.leaveTypes.map((type) => (
@@ -236,9 +329,9 @@ export function QuotaCutiView() {
                   return (
                     <tr
                       key={employee.id}
-                      className="border-b border-border last:border-0"
+                      className="group border-b border-border last:border-0"
                     >
-                      <td className="px-5 py-3">
+                      <td className="sticky left-0 z-10 bg-card px-5 py-3 group-hover:bg-muted">
                         <span className="font-medium">{employee.fullName}</span>
                         <span className="ml-2 font-mono text-xs text-muted-foreground">
                           {employee.nik}
@@ -315,6 +408,7 @@ export function QuotaCutiView() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

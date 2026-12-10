@@ -1202,7 +1202,42 @@ export function PayrollView({
                                         ini.
                                       </p>
                                     ) : (
-                                      <div className="overflow-x-auto">
+                                      <>
+                                      <ul className="grid gap-2 sm:hidden">
+                                        {recap.records.map((record) => (
+                                          <li
+                                            key={record.id}
+                                            className="rounded-md border px-3 py-2 text-xs"
+                                          >
+                                            <p className="font-medium">
+                                              {formatDate(record.date, {
+                                                day: "numeric",
+                                                month: "short",
+                                                year: "numeric",
+                                              })}
+                                              {" · "}
+                                              {statusLabel(record.status)}
+                                            </p>
+                                            <p className="mt-1 text-muted-foreground">
+                                              {record.shiftName ?? "—"}
+                                              {record.startTime &&
+                                              record.endTime
+                                                ? ` (${record.startTime.slice(0, 5)}–${record.endTime.slice(0, 5)})`
+                                                : ""}
+                                            </p>
+                                            <p className="mt-1 font-mono">
+                                              {clock(record.checkInTime)}–
+                                              {clock(record.checkOutTime)}
+                                            </p>
+                                            {record.notes && (
+                                              <p className="mt-1 text-muted-foreground">
+                                                {record.notes}
+                                              </p>
+                                            )}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                      <div className="hidden overflow-x-auto sm:block">
                                         <table className="w-full text-left text-xs">
                                           <thead>
                                             <tr className="text-muted-foreground">
@@ -1263,6 +1298,7 @@ export function PayrollView({
                                           </tbody>
                                         </table>
                                       </div>
+                                      </>
                                     )}
                                   </div>
                                 ) : null}

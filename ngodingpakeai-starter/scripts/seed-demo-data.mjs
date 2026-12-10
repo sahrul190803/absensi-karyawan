@@ -271,12 +271,11 @@ const locationDefs = [
   },
   {
     key: "demo",
-    name: "Lokasi Demo (radius besar)",
-    address:
-      "Pusat Jakarta - radius besar agar uji coba absen bisa dari mana saja",
+    name: "Kantor Demo",
+    address: "Pusat Jakarta",
     latitude: -6.2088,
     longitude: 106.8456,
-    radiusM: 20000000,
+    radiusM: 150,
   },
 ];
 
@@ -2085,7 +2084,7 @@ const run = async () => {
         andi.userId,
         "schedule",
         "Jadwal shift Anda diperbarui",
-        "Shift Pagi di Lokasi Demo. Silakan cek menu Jadwal.",
+        "Shift Pagi di Kantor Demo. Silakan cek menu Jadwal.",
         null,
         hoursAgo(5),
       ],

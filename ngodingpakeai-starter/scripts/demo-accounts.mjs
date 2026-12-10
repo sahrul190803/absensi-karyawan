@@ -16,12 +16,11 @@ const PASSWORD = "DemoHadirku2026!";
 const GPS_ACCURACY_LIMIT_M = 500;
 
 const demoLocation = {
-  name: "Lokasi Demo (radius besar)",
-  address:
-    "Pusat Jakarta — radius besar agar uji coba absen bisa dari mana saja",
+  name: "Kantor Demo",
+  address: "Pusat Jakarta",
   latitude: -6.2088,
   longitude: 106.8456,
-  radiusM: 20_000_000,
+  radiusM: 150,
 };
 
 const accounts = [

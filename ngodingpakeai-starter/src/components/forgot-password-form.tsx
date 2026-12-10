@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="nama@gmail.com"
                 required
                 maxLength={254}
               />

@@ -825,7 +825,7 @@ export function DashboardView({ role }: { role: ManagerRole }) {
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  <th scope="col" className="px-5 py-3">
+                  <th scope="col" className="sticky left-0 z-20 bg-card px-5 py-3">
                     Karyawan
                   </th>
                   <th scope="col" className="px-5 py-3">
@@ -853,9 +853,9 @@ export function DashboardView({ role }: { role: ManagerRole }) {
                     <tr
                       key={row.id}
                       onClick={() => setDetailRow(row)}
-                      className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/50"
+                      className="group cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted"
                     >
-                      <td className="px-5 py-3">
+                      <td className="sticky left-0 z-10 bg-card px-5 py-3 group-hover:bg-muted">
                         <span className="font-medium">{row.employeeName}</span>
                         <span className="ml-2 font-mono text-xs text-muted-foreground">
                           {row.employeeNik}

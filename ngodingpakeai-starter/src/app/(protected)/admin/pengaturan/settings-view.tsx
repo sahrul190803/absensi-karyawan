@@ -39,7 +39,7 @@ const ROLE_ROWS = [
     duties:
       "Atur jadwal shift timnya, konfirmasi izin/sakit/tukar shift, kelola training.",
     access:
-      "Menu terbatas: Dashboard, Attendant (create/request/view), Training, Laporan. Absen tanpa wajib radius (dinas luar).",
+      "Menu terbatas: Dashboard, Attendant (create/request/view), Training, Laporan. Bisa absen di mana saja saat dinas luar.",
   },
   {
     pill: "Karyawan & Marketing",
@@ -48,7 +48,7 @@ const ROLE_ROWS = [
     duties:
       "Absen foto, lihat jadwal, ajukan izin/tukar shift, klaim jatah makan.",
     access:
-      "Menu personal: Beranda Absen, Attendant, Jadwal Makan, Profil. Fitur lain (jadwal, riwayat, training, notifikasi) lewat ikon di Beranda. Marketing: absen foto tanpa lokasi.",
+      "Menu personal: Beranda Absen, Attendant, Jadwal Makan, Profil. Fitur lain (jadwal, riwayat, training, notifikasi) lewat ikon di Beranda. Karyawan hanya bisa absen di lokasi kantor. Marketing bisa absen di mana saja saat dinas luar.",
   },
 ] as const;
 

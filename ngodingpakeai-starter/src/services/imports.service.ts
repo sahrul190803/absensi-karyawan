@@ -9,6 +9,11 @@ import {
   user,
 } from "@/db/schema";
 import { normalizeHeader, parseCsv } from "@/lib/csv";
+import {
+  announceAccessChanges,
+  syncAccountAccess,
+  type AccessChange,
+} from "@/services/account-access.service";
 
 type RowError = { row: number; message: string };
 
@@ -222,6 +227,7 @@ export async function importEmployeesCsv(actorId: string, csv: string) {
   if (errors.length > 0 || valid.length === 0)
     return { imported: 0, errors };
 
+  const changes: AccessChange[] = [];
   await db.transaction(async (tx) => {
     for (const row of valid) {
       const userId = randomUUID();
@@ -241,6 +247,8 @@ export async function importEmployeesCsv(actorId: string, csv: string) {
         joinDate: row.joinDate,
         employmentStatus: row.employmentStatus,
       });
+      const change = await syncAccountAccess(userId, tx);
+      if (change) changes.push(change);
     }
     await tx.insert(auditLogs).values({
       userId: actorId,
@@ -249,5 +257,6 @@ export async function importEmployeesCsv(actorId: string, csv: string) {
       newValue: { count: valid.length },
     });
   });
+  announceAccessChanges(changes);
   return { imported: valid.length, errors };
 }

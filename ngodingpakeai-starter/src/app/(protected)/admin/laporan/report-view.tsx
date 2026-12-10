@@ -217,13 +217,14 @@ export function ReportView() {
             alpha
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex w-full flex-col gap-3 lg:w-auto">
+          <div className="grid gap-2 sm:grid-cols-3">
           <label className="grid gap-1 text-xs">
             <span className="font-medium text-muted-foreground">
               Jenis laporan
             </span>
             <select
-              className="h-10 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              className="h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
               value={period}
               onChange={(event) =>
                 setPeriod(event.target.value as ReportPeriod)
@@ -245,7 +246,7 @@ export function ReportView() {
             {period === "day" ? (
               <input
                 type="date"
-                className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+                className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
                 value={day}
                 onChange={(event) => setDay(event.target.value)}
               />
@@ -254,14 +255,14 @@ export function ReportView() {
                 type="number"
                 min={2000}
                 max={2100}
-                className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+                className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
                 value={year}
                 onChange={(event) => setYear(event.target.value)}
               />
             ) : (
               <input
                 type="month"
-                className="h-10 rounded-md border border-border bg-card px-3 text-sm"
+                className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
                 value={month}
                 onChange={(event) => setMonth(event.target.value)}
               />
@@ -270,7 +271,7 @@ export function ReportView() {
           <label className="grid gap-1 text-xs">
             <span className="font-medium text-muted-foreground">Jabatan</span>
             <select
-              className="h-10 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              className="h-10 w-full rounded-md border border-border bg-card px-2 text-sm text-foreground"
               value={positionId}
               onChange={(event) => setPositionId(event.target.value)}
             >
@@ -282,6 +283,8 @@ export function ReportView() {
               ))}
             </select>
           </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
           {(
             [
               ["csv", "CSV"],
@@ -305,6 +308,7 @@ export function ReportView() {
               {label}
             </Button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -333,7 +337,7 @@ export function ReportView() {
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
           <p className="text-sm text-muted-foreground">
-            Belum ada data untuk bulan ini.
+            Belum ada data untuk periode ini.
           </p>
         </div>
       ) : (
@@ -346,14 +350,14 @@ export function ReportView() {
               </p>
               <DonutChart
                 className="mt-5"
-                title="Komposisi kehadiran bulan ini"
+                title={`Komposisi kehadiran ${periodLabel}`}
                 centerLabel="Catatan"
                 data={chartData}
               />
             </section>
             <section className="rounded-lg border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold">Karyawan terbaik bulan ini</h2>
+                <h2 className="font-semibold">Karyawan terbaik</h2>
                 <span className="rounded-full border border-border-strong bg-primary-quiet px-2.5 py-0.5 text-xs font-semibold text-primary-text">
                   Otomatis
                 </span>
@@ -363,7 +367,7 @@ export function ReportView() {
               </p>
               {topPerformers.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Belum ada data untuk bulan ini.
+                  Belum ada data untuk periode ini.
                 </p>
               ) : (
                 <ul className="mt-4 space-y-2">
@@ -476,7 +480,7 @@ export function ReportView() {
                 </p>
                 {watchList.length === 0 ? (
                   <p className="mt-4 text-sm text-muted-foreground">
-                    Tidak ada yang perlu perhatian bulan ini.
+                    Tidak ada yang perlu perhatian pada periode ini.
                   </p>
                 ) : (
                   <ul className="mt-4 space-y-2">
@@ -529,11 +533,53 @@ export function ReportView() {
             <div className="border-b border-border px-5 py-4">
               <h2 className="font-semibold">Rekap per karyawan</h2>
             </div>
-            <div className="overflow-x-auto">
+            <ul className="grid gap-3 p-4 lg:hidden">
+              {sortedRows.map((row) => (
+                <li key={row.id} className="rounded-lg border bg-background p-4">
+                  <p className="font-medium">{row.fullName}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {row.nik}
+                    {row.departmentName ? ` · ${row.departmentName}` : ""}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Hadir</dt>
+                      <dd className="font-mono">{row.hadir}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Terlambat</dt>
+                      <dd className="font-mono">{row.terlambat}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Pulang cepat</dt>
+                      <dd className="font-mono">{row.pulangCepat}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Alpha</dt>
+                      <dd className="font-mono">{row.alpha}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Lembur</dt>
+                      <dd className="font-mono">{row.lemburJam} jam</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">% Hadir</dt>
+                      <dd className="font-mono font-semibold">
+                        {presencePercent(row)}%
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    <th scope="col" className="px-5 py-3">
+                    <th
+                      scope="col"
+                      className="sticky left-0 z-20 bg-card px-5 py-3"
+                    >
                       Karyawan
                     </th>
                     <th scope="col" className="px-5 py-3">
@@ -563,9 +609,9 @@ export function ReportView() {
                   {sortedRows.map((row) => (
                     <tr
                       key={row.id}
-                      className="border-b border-border last:border-0"
+                      className="group border-b border-border last:border-0"
                     >
-                      <td className="px-5 py-3">
+                      <td className="sticky left-0 z-10 bg-card px-5 py-3 group-hover:bg-muted">
                         <span className="font-medium">{row.fullName}</span>
                         <span className="ml-2 font-mono text-xs text-muted-foreground">
                           {row.nik}

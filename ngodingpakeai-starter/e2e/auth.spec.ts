@@ -19,7 +19,7 @@ test("signup, persisted session, signout, rejected password, and signin work", a
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const email = `builder-${Date.now()}@example.com`;
+  const email = `builder-${Date.now()}@gmail.com`;
   const password = "A-long-test-password-123!";
   await page.goto("/sign-up");
   await page.getByLabel("Nama lengkap", { exact: true }).fill("Ada Builder");

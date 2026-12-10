@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Crosshair } from "lucide-react";
+import { PlaceSearch } from "@/components/place-search";
 import { Button } from "@/components/ui/button";
 
 const LocationMap = dynamic(
@@ -227,6 +228,26 @@ export function LocationAdmin() {
                   Pakai lokasi saya
                 </Button>
               </div>
+
+              <PlaceSearch
+                latitude={draft.latitude}
+                longitude={draft.longitude}
+                onPick={(place) =>
+                  setDraft((current) =>
+                    current
+                      ? {
+                          ...current,
+                          latitude: Number(place.latitude.toFixed(6)),
+                          longitude: Number(place.longitude.toFixed(6)),
+                          address: place.detail
+                            ? `${place.name}, ${place.detail}`
+                            : place.name,
+                          name: current.name.trim() ? current.name : place.name,
+                        }
+                      : current,
+                  )
+                }
+              />
 
               <LocationMap
                 latitude={draft.latitude}

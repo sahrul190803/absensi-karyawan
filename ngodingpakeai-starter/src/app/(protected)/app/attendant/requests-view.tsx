@@ -318,7 +318,7 @@ export function RequestsView({
               </p>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="grid gap-1.5 text-sm">
                 <span className="font-medium">
                   {type === "shift_swap"
@@ -348,7 +348,7 @@ export function RequestsView({
             </div>
 
             {type === "overtime" && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-medium">Jam mulai</span>
                   <input

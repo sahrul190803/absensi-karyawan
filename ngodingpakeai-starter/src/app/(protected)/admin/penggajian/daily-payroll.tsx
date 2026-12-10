@@ -253,14 +253,98 @@ export function DailyPayroll() {
             Tidak ada karyawan yang dijadwalkan pada tanggal ini.
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+          <ul className="mt-4 grid gap-3 lg:hidden">
+            {rows.map((row) => (
+              <li
+                key={row.employeeId}
+                className="rounded-lg border bg-card p-4"
+              >
+                <div className="flex items-start gap-3">
+                  {!row.isPaid && (
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4"
+                      aria-label={`Pilih ${row.employeeName}`}
+                      checked={selected.includes(row.employeeId)}
+                      onChange={() => toggle(row.employeeId)}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">
+                      {row.employeeName}
+                      {row.isPaid && (
+                        <span className="ml-2 rounded-full bg-positive px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Lunas
+                        </span>
+                      )}
+                    </p>
+                    <p className="font-mono text-[11px] text-muted-foreground">
+                      {row.employeeNik}
+                      {row.positionName ? ` · ${row.positionName}` : ""}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Absensi</dt>
+                        <dd>{statusLabel(row.status)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Jam</dt>
+                        <dd className="font-mono">
+                          {clock(row.checkInTime)}–{clock(row.checkOutTime)}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Telat</dt>
+                        <dd className="font-mono">{row.lateMinutes} mnt</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Gaji harian</dt>
+                        <dd className="font-mono">
+                          {rupiah.format(Number(row.baseAmount))}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Potongan</dt>
+                        <dd className="font-mono text-danger">
+                          {rupiah.format(Number(row.totalDeduction))}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Bersih</dt>
+                        <dd className="font-mono font-semibold">
+                          {rupiah.format(Number(row.netAmount))}
+                        </dd>
+                      </div>
+                    </dl>
+                    {!row.isPaid && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        disabled={busy}
+                        onClick={() =>
+                          void pay(
+                            [row.employeeId],
+                            `Bayar gaji harian ${row.employeeName}?`,
+                          )
+                        }
+                      >
+                        Bayar
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[880px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground uppercase">
-                  <th className="py-2 pr-3 font-medium">
-                    <span className="sr-only">Pilih</span>
+                  <th className="sticky left-0 z-20 bg-card py-2 pr-3 font-medium">
+                    Nama
                   </th>
-                  <th className="py-2 pr-3 font-medium">Nama</th>
                   <th className="py-2 pr-3 font-medium">Jabatan</th>
                   <th className="py-2 pr-3 font-medium">Absensi</th>
                   <th className="py-2 pr-3 text-right font-medium">Telat</th>
@@ -278,20 +362,20 @@ export function DailyPayroll() {
                 {rows.map((row) => (
                   <tr
                     key={row.employeeId}
-                    className="border-b border-border last:border-0"
+                    className="group border-b border-border last:border-0"
                   >
-                    <td className="py-2 pr-3">
-                      {!row.isPaid && (
-                        <input
-                          type="checkbox"
-                          className="size-4"
-                          aria-label={`Pilih ${row.employeeName}`}
-                          checked={selected.includes(row.employeeId)}
-                          onChange={() => toggle(row.employeeId)}
-                        />
-                      )}
-                    </td>
-                    <td className="py-2 pr-3">
+                    <td className="sticky left-0 z-10 bg-card py-2 pr-3 group-hover:bg-muted">
+                      <span className="flex items-start gap-2">
+                        {!row.isPaid && (
+                          <input
+                            type="checkbox"
+                            className="mt-1 size-4"
+                            aria-label={`Pilih ${row.employeeName}`}
+                            checked={selected.includes(row.employeeId)}
+                            onChange={() => toggle(row.employeeId)}
+                          />
+                        )}
+                        <span>
                       <span className="block font-medium">
                         {row.employeeName}
                       </span>
@@ -303,6 +387,8 @@ export function DailyPayroll() {
                           Lunas
                         </span>
                       )}
+                        </span>
+                      </span>
                     </td>
                     <td className="py-2 pr-3">{row.positionName ?? "—"}</td>
                     <td className="py-2 pr-3 text-xs">
@@ -345,6 +431,7 @@ export function DailyPayroll() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>
